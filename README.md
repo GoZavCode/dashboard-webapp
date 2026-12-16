@@ -1,4 +1,4 @@
-# Sådan ser algoritmen dig – webapp til brugertest
+# Sådan ser algoritmen dig: webapp til brugertest
 
 Statisk side i ren HTML, CSS og JavaScript. Ingen server, ingen biblioteker, ingen build.
 

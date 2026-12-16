@@ -1,4 +1,4 @@
-/* Fra poster til interesser. Alt her er gruppens eget estimat – platformenes algoritmer kender vi ikke. */
+/* Fra poster til interesser. Alt her er gruppens eget estimat. Platformenes algoritmer kender vi ikke. */
 (function (global) {
   'use strict';
 

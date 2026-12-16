@@ -93,8 +93,8 @@
       '<button type="button" class="btn-rem" data-act="fjern" data-id="' + esc(it.id) + '">Fjern</button>';
     var signalCount = it.total;
     var whyLabel = signalCount
-      ? 'Hvorfor? – ' + signalCount + (signalCount === 1 ? ' signal fundet' : ' signaler fundet')
-      : 'Hvorfor? – angivet af platformen';
+      ? 'Hvorfor? ' + signalCount + (signalCount === 1 ? ' signal fundet' : ' signaler fundet')
+      : 'Hvorfor? Angivet af platformen';
     var lines = it.lines.map(function (l) {
       return '<div class="sig"><span class="tag t-' + l.type + '">' + esc(TAG_LABEL[l.type]) + '</span><span>' + esc(l.text) +
         ' <span class="src">(' + (l.platform === 'tiktok' ? 'TikTok' : 'Instagram') + ')</span></span></div>';
@@ -180,9 +180,9 @@
 
   /* ---------- Indstillinger ---------- */
   function sliderText(v) {
-    var t = v < 30 ? 'Bred opdagelse – mest varieret indhold og mindre tilpasning.'
-      : v < 80 ? 'Balanceret – en blanding af tilpasset indhold og bredere opdagelse.'
-      : 'Meget tilpasset – mest indhold, der ligner det, du allerede har vist interesse for.';
+    var t = v < 30 ? 'Bred opdagelse. Mest varieret indhold og mindre tilpasning.'
+      : v < 80 ? 'Balanceret. En blanding af tilpasset indhold og bredere opdagelse.'
+      : 'Meget tilpasset. Mest indhold, der ligner det, du allerede har vist interesse for.';
     return '<strong>' + v + ' % personalisering:</strong> ' + t;
   }
 
