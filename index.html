@@ -7,6 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f7f5f1">
   <title>Sådan ser algoritmen dig</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -27,7 +28,7 @@
 
     <section class="card import" aria-labelledby="import-knap">
       <button type="button" class="btn-dark" id="import-knap">Importér dine data</button>
-      <input type="file" id="fil-input" accept=".zip,.json,application/zip,application/json" multiple hidden>
+      <input type="file" id="fil-input" multiple hidden>
       <p class="muted">Vælg en ZIP-eksport fra TikTok eller Instagram, eller vælg en eller flere JSON-filer. Filerne bliver i din browser og gemmes ikke, når siden genindlæses. Der sendes ingen data nogen steder hen.</p>
       <p id="import-status" class="status" role="status" aria-live="polite" hidden></p>
     </section>
@@ -53,8 +54,6 @@
     <section id="panel-derfor" role="tabpanel" aria-labelledby="tab-derfor" hidden></section>
     <section id="panel-indstillinger" role="tabpanel" aria-labelledby="tab-indstillinger" hidden></section>
   </main>
-
-  <div id="besked" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="js/zip.js"></script>
   <script src="js/parse.js"></script>

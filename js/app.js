@@ -12,8 +12,6 @@
     tab: 'profil',
     filter: 'alle',
     open: {},          // id -> Hvorfor? er foldet ud
-    removed: [],       // stak af { id, prev }
-    toast: null,       // { id }
     slider: 70
   };
 
@@ -118,6 +116,14 @@
       (open ? '<div class="why-body">' + lines + '</div>' : '') + '</div></article>';
   }
 
+  function noticeHtml(it) {
+    return '<div class="notice" role="status" tabindex="-1" data-notice="' + esc(it.id) + '">' +
+      '<p><strong>' + esc(it.name) + '</strong> er fjernet fra din profil i dette dashboard. Det ændrer ikke din profil på TikTok eller Instagram. ' +
+      'Uden denne interesse ville dashboardet sandsynligvis vise færre eksempler på reklamer om ' + esc(it.ad) + '.</p>' +
+      '<div class="row"><button type="button" class="primary" data-act="fortryd" data-id="' + esc(it.id) + '">Fortryd</button>' +
+      '<button type="button" data-act="luk" data-id="' + esc(it.id) + '">Luk</button></div></div>';
+  }
+
   function renderProfil() {
     var el = $('panel-profil');
     if (!state.imported) {
@@ -125,15 +131,20 @@
       return;
     }
     var live = state.interests.filter(function (i) { return i.status !== 'fjernet'; });
-    if (!live.length) {
+    var notices = state.interests.filter(function (i) { return i.status === 'fjernet' && i.notice; });
+    if (!live.length && !notices.length) {
       el.innerHTML = '<p class="empty">' + (state.interests.length
         ? 'Alle interesser er fjernet fra dashboardet.'
         : 'Vi kunne ikke udlede interesser ud fra de filer, du har valgt. TikTok-videolinks fortæller os ikke, hvad en video handlede om.') + '</p>';
       return;
     }
     var nU = count('udledt'), nB = count('bekræftet'), nA = nU + nB;
-    var list = live.filter(function (i) {
-      return state.filter === 'alle' || (state.filter === 'udledt' && i.status === 'udledt') || (state.filter === 'bekraeftet' && i.status === 'bekræftet');
+    var fits = function (st) {
+      return state.filter === 'alle' || (state.filter === 'udledt' && st === 'udledt') || (state.filter === 'bekraeftet' && st === 'bekræftet');
+    };
+    // Kortene i fast rækkefølge; en fjernet interesse viser sin besked på kortets plads
+    var list = state.interests.filter(function (i) {
+      return i.status === 'fjernet' ? (i.notice && fits(i.removedFrom)) : fits(i.status);
     });
     var f = function (key, label, n) {
       return '<button type="button" data-filter="' + key + '" aria-pressed="' + (state.filter === key) + '">' + label + ' (' + n + ')</button>';
@@ -141,7 +152,7 @@
     el.innerHTML = '<div class="filters" role="group" aria-label="Filtrér interesser">' +
       f('alle', 'Alle', nA) + f('udledt', 'Udledt', nU) + f('bekraeftet', 'Bekræftet', nB) + '</div>' +
       '<p class="helper">Åbn ’Hvorfor?’ for at se signalerne bag en interesse</p>' +
-      (list.length ? list.map(cardHtml).join('') : '<p class="empty">Ingen interesser i denne visning.</p>');
+      (list.length ? list.map(function (i) { return i.status === 'fjernet' ? noticeHtml(i) : cardHtml(i); }).join('') : '<p class="empty">Ingen interesser i denne visning.</p>');
   }
 
   /* ---------- Derfor ser du det ---------- */
@@ -161,7 +172,7 @@
       return '<article class="ad' + (gone ? ' markeret' : '') + '"><div class="ad-head">' + ICON_AD +
         '<span class="label">Reklame</span></div>' +
         '<p>' + esc(ad.text) + '</p>' +
-        (gone ? '<span class="mark">Du har fjernet ' + esc(it.name) + ' fra din profil i dette dashboard. Uden interessen ville dashboardet sandsynligvis vise færre eksempler som dette.</span>' : '') +
+        (gone ? '<span class="mark">Du har fjernet ' + esc(it.name) + ' fra din profil i dette dashboard. Uden interessen ville dashboardet sandsynligvis vise færre eksempler som dette.<br><button type="button" data-act="fortryd" data-id="' + esc(it.id) + '">Fortryd</button></span>' : '') +
         '</article>';
     }).join('');
     el.innerHTML = html;
@@ -192,20 +203,6 @@
       }).join('') + '</ul></section>';
   }
 
-  /* ---------- Besked ved Fjern ---------- */
-  function renderToast() {
-    var box = $('besked');
-    if (!state.toast) { box.hidden = true; box.innerHTML = ''; return; }
-    var it = byId(state.toast.id);
-    if (!it) { box.hidden = true; return; }
-    box.innerHTML =
-      '<p><strong>' + esc(it.name) + '</strong> er fjernet fra din profil i dette dashboard. Det ændrer ikke din profil på TikTok eller Instagram. ' +
-      'Uden denne interesse ville dashboardet sandsynligvis vise færre eksempler på reklamer om ' + esc(it.ad) + '.</p>' +
-      '<div class="row"><button type="button" class="primary" data-act="fortryd">Fortryd</button>' +
-      '<button type="button" data-act="luk">Luk</button></div>';
-    box.hidden = false;
-  }
-
   /* ---------- Faner ---------- */
   function showTab(tab, focus) {
     state.tab = tab;
@@ -225,11 +222,10 @@
     renderProfil();
     renderDerfor();
     renderIndstillinger();
-    renderToast();
   }
 
   /* ---------- Handlinger ---------- */
-  function onProfilClick(e) {
+  function onAction(e) {
     var f = e.target.closest('[data-filter]');
     if (f) { state.filter = f.getAttribute('data-filter'); renderProfil(); return; }
     var b = e.target.closest('[data-act]');
@@ -245,26 +241,19 @@
       it.status = 'bekræftet';
       renderCounters(); renderProfil();
     } else if (act === 'fjern') {
-      state.removed.push({ id: id, prev: it.status });
+      it.removedFrom = it.status;
       it.status = 'fjernet';
-      state.toast = { id: id };
+      it.notice = true;
       renderAll();
-      $('besked').setAttribute('tabindex', '-1');
-      $('besked').focus();
-    }
-  }
-
-  function onToastClick(e) {
-    var b = e.target.closest('[data-act]');
-    if (!b) return;
-    if (b.getAttribute('data-act') === 'fortryd') {
-      var last = state.removed.pop();
-      if (last) { var it = byId(last.id); if (it) it.status = last.prev; }
-      state.toast = null;
+      var n = document.querySelector('[data-notice="' + CSS.escape(id) + '"]');
+      if (n) n.focus({ preventScroll: true });
+    } else if (act === 'fortryd') {
+      it.status = it.removedFrom || 'udledt';
+      it.notice = false;
       renderAll();
-    } else {
-      state.toast = null;
-      renderToast();
+    } else if (act === 'luk') {
+      it.notice = false;
+      renderProfil();
     }
   }
 
@@ -285,10 +274,9 @@
     $('import-knap').disabled = false;
 
     if (!res.records.length) {
-      state.summary = res;
-      renderSummary();
       status.className = 'status err';
-      status.textContent = 'Vi fandt ikke data, vi kan bruge. Tjek, at du har hentet eksporten som JSON (ikke HTML), og prøv igen.';
+      status.textContent = 'Vi fandt ikke data, vi kan bruge. Tjek, at du har hentet eksporten som JSON (ikke HTML), og prøv igen.' +
+        (state.imported ? ' Din tidligere import er uændret.' : '');
       return;
     }
 
@@ -297,8 +285,7 @@
     state.ads = built.ads;
     state.imported = true;
     state.summary = res;
-    state.removed = [];
-    state.toast = null;
+    state.slider = 70;
     state.open = {};
     state.filter = 'alle';
     status.textContent = 'Færdig. Dine data er læst i din browser.';
@@ -328,8 +315,8 @@
       else if (e.key === 'ArrowLeft') { showTab(order[(i + 2) % 3], true); e.preventDefault(); }
     });
 
-    $('panel-profil').addEventListener('click', onProfilClick);
-    $('besked').addEventListener('click', onToastClick);
+    $('panel-profil').addEventListener('click', onAction);
+    $('panel-derfor').addEventListener('click', onAction);
     $('panel-indstillinger').addEventListener('input', function (e) {
       if (e.target.id !== 'slider') return;
       state.slider = Number(e.target.value);
