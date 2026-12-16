@@ -76,7 +76,7 @@
     html += '<details><summary>Ukendte filer (' + unknown.length + ')</summary>' + fileList(unknown, true) + '</details>';
     html += '<details><summary>Kunne ikke læses (' + failed.length + ')</summary>' + fileList(failed, true) + '</details>';
     if (s.mediaSkipped) html += '<p class="muted">Billeder og videoer i ZIP-filen (' + s.mediaSkipped + ') er ikke læst.</p>';
-    html += '<p class="note">Video-links fra TikTok tæller kun med som aktivitet. De siger ikke, hvad videoen handlede om.</p>';
+    html += '<p class="note">TikTok-videolinks tæller kun med som aktivitet; de fortæller os ikke, hvad en video handlede om.</p>';
     box.innerHTML = html;
     box.hidden = false;
   }
@@ -93,8 +93,8 @@
       '<button type="button" class="btn-rem" data-act="fjern" data-id="' + esc(it.id) + '">Fjern</button>';
     var signalCount = it.total;
     var whyLabel = signalCount
-      ? 'Hvorfor? ' + signalCount + (signalCount === 1 ? ' signal fundet' : ' signaler fundet')
-      : 'Hvorfor? Angivet af platformen';
+      ? 'Hvorfor? – ' + signalCount + (signalCount === 1 ? ' signal fundet' : ' signaler fundet')
+      : 'Hvorfor? – angivet af platformen';
     var lines = it.lines.map(function (l) {
       return '<div class="sig"><span class="tag t-' + l.type + '">' + esc(TAG_LABEL[l.type]) + '</span><span>' + esc(l.text) +
         ' <span class="src">(' + (l.platform === 'tiktok' ? 'TikTok' : 'Instagram') + ')</span></span></div>';
@@ -104,7 +104,7 @@
       : '<p class="based">Ingen handlinger i eksporten matcher interessen. Den er angivet af platformen.</p>';
     return '<article class="interest ' + (conf ? 'bekraeftet' : 'udledt') + '" data-card="' + esc(it.id) + '">' +
       '<div class="i-top"><div><h3>' + esc(it.name) + '</h3>' +
-      '<span class="badge ' + (conf ? 'bekraeftet' : 'udledt') + '">' + (conf ? 'Bekræftet' : 'Udledt') + '</span></div>' +
+      '<span class="badge ' + (conf ? 'bekraeftet' : 'udledt') + '">' + (conf ? '✓ Bekræftet' : '~ Udledt') + '</span></div>' +
       '<div class="i-actions">' + actions + '</div></div>' +
       '<p class="cat">' + esc(it.cat) + '</p>' +
       '<div class="meter"><div class="bar" role="img" aria-label="Estimeret styrke ' + it.score + ' procent"><i style="--w:' + it.score + '%"></i></div><span class="pct">' + it.score + ' %</span></div>' +
@@ -135,7 +135,7 @@
     if (!live.length && !notices.length) {
       el.innerHTML = '<p class="empty">' + (state.interests.length
         ? 'Alle interesser er fjernet fra dashboardet.'
-        : 'Vi kunne ikke udlede interesser ud fra de filer, du har valgt. Video-links fra TikTok siger ikke, hvad videoerne handlede om.') + '</p>';
+        : 'Vi kunne ikke udlede interesser ud fra de filer, du har valgt. TikTok-videolinks fortæller os ikke, hvad en video handlede om.') + '</p>';
       return;
     }
     var nU = count('udledt'), nB = count('bekræftet'), nA = nU + nB;
@@ -151,7 +151,7 @@
     };
     el.innerHTML = '<div class="filters" role="group" aria-label="Filtrér interesser">' +
       f('alle', 'Alle', nA) + f('udledt', 'Udledt', nU) + f('bekraeftet', 'Bekræftet', nB) + '</div>' +
-      '<p class="helper">Tryk på Hvorfor? for at se, hvad interessen bygger på.</p>' +
+      '<p class="helper">Åbn ’Hvorfor?’ for at se signalerne bag en interesse</p>' +
       (list.length ? list.map(function (i) { return i.status === 'fjernet' ? noticeHtml(i) : cardHtml(i); }).join('') : '<p class="empty">Ingen interesser i denne visning.</p>');
   }
 
@@ -160,7 +160,7 @@
 
   function renderDerfor() {
     var el = $('panel-derfor');
-    var html = '<p class="helper">Eksemplerne her er kun illustrationer. De bygger på de interesser, der vejer tungest i din import. De viser ikke reklamer, du faktisk har fået, og de siger ikke, hvorfor en platform har vist dig noget.</p>';
+    var html = '<p class="helper">Disse forklaringer er hypotetiske og bygger på dine vigtigste importerede interesser. De viser ikke reklamer, du faktisk har fået, og bekræfter ikke, hvorfor en platform har vist dem.</p>';
     if (!state.imported || !state.ads.length) {
       html += '<p class="empty">' + (state.imported ? 'Der er ingen interesser at vise eksempler for.' : 'Importér dine data for at se eksempler.') + '</p>';
       el.innerHTML = html;
@@ -180,9 +180,9 @@
 
   /* ---------- Indstillinger ---------- */
   function sliderText(v) {
-    var t = v < 30 ? 'Bred opdagelse. Mest varieret indhold og mindre tilpasning.'
-      : v < 80 ? 'Balanceret. En blanding af tilpasset indhold og bredere opdagelse.'
-      : 'Meget tilpasset. Mest indhold, der ligner det, du allerede har vist interesse for.';
+    var t = v < 30 ? 'Bred opdagelse – mest varieret indhold og mindre tilpasning.'
+      : v < 80 ? 'Balanceret – en blanding af tilpasset indhold og bredere opdagelse.'
+      : 'Meget tilpasset – mest indhold, der ligner det, du allerede har vist interesse for.';
     return '<strong>' + v + ' % personalisering:</strong> ' + t;
   }
 
