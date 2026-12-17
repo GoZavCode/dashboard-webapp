@@ -93,10 +93,6 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .btn-conf { color: var(--green); border-color: var(--green-line); background: var(--green-bg); }
 .btn-rem { color: var(--red); border-color: var(--red-line); }
 .cat { color: var(--muted); margin: 12px 0 4px; }
-.meter { display: flex; align-items: center; gap: 12px; }
-.bar { flex: 1; height: 8px; background: #e6e3ea; border-radius: 99px; overflow: hidden; }
-.bar i { display: block; height: 100%; width: var(--w, 0%); background: #8b5cf6; border-radius: 99px; }
-.pct { color: var(--muted); min-width: 3.2em; text-align: right; }
 .strength { color: var(--muted); margin: 8px 0; }
 .chip { display: inline-block; border: 1px solid var(--purple-line); background: #fff; color: var(--purple-dark); font-weight: 700; padding: 5px 12px; border-radius: 999px; font-size: 0.92rem; margin: 0 6px 6px 0; }
 .chip.src { color: var(--muted); font-weight: 600; }
@@ -157,12 +153,51 @@ input[type=range] { flex: 1; min-width: 0; height: 44px; accent-color: var(--pur
 .notice:focus { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 .mark button { color: var(--red); border-color: var(--red); background: #fff; margin-top: 8px; }
 
+/* styrke som niveau i stedet for procent */
+.level { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.segs { display: inline-flex; gap: 4px; flex: none; }
+.segs i { display: block; width: 34px; height: 10px; border-radius: 99px; background: #e6e3ea; }
+.lv-svagt .segs i.on { background: #c4b5fd; }
+.lv-middel .segs i.on { background: #a78bfa; }
+.lv-staerkt .segs i.on { background: #7c3aed; }
+.interest.bekraeftet .lv-svagt .segs i.on { background: #86efac; }
+.interest.bekraeftet .lv-middel .segs i.on { background: #4ade80; }
+.interest.bekraeftet .lv-staerkt .segs i.on { background: #16a34a; }
+.lv-text .pts { color: var(--muted); margin-left: 4px; }
+.calc { margin: 0 0 10px; }
+.calc-btn { background: none; border: 0; padding: 8px 0; min-height: 44px; display: flex; gap: 8px; align-items: center; color: var(--purple-dark); font-weight: 600; }
+.interest.bekraeftet .calc-btn { color: var(--green); }
+.calc-btn .tri { font-size: 0.8rem; }
+.calc-body { background: #fff; border: 1px solid var(--purple-line); border-radius: 14px; padding: 14px; font-size: 0.95rem; }
+.interest.bekraeftet .calc-body { border-color: var(--green-line); }
+.calc-body table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
+.calc-body td { padding: 6px 4px; border-bottom: 1px solid #eee; vertical-align: top; }
+.calc-body td:first-child { width: 1%; white-space: nowrap; }
+.calc-body .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calc-body .sum td { font-weight: 700; border-bottom: 0; }
+
+/* simuleret feed */
+.feed { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.post { border-radius: 12px; padding: 8px 6px; min-height: 84px; display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; line-height: 1.2; }
+.post.mine { background: var(--purple-chip); color: var(--purple-dark); }
+.post.new { background: #fff; border: 1px dashed #bbb; color: #444; }
+.post-n { font: 0.7rem var(--mono); opacity: 0.6; }
+.post-kind { font: 700 0.66rem var(--mono); text-transform: uppercase; letter-spacing: 0.02em; }
+.post-name { font-weight: 600; overflow-wrap: anywhere; }
+.slider-note p { margin: 0 0 6px; }
+.slider-note p:last-child { margin: 0; }
+.small { font-size: 0.88rem; margin-top: 12px; }
+.sig-pts { margin-left: auto; flex: none; font: 0.8rem var(--mono); color: var(--muted); }
+@media (max-width: 420px) {
+  .feed { grid-template-columns: repeat(2, 1fr); }
+  .post { min-height: 0; }
+}
+
 @media (max-width: 380px) {
   .i-top { flex-direction: column; }
   h1 { font-size: 1.8rem; }
   .counter b { font-size: 1.4rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bar i { transition: width 0.4s ease; }
 }
 [hidden] { display: none !important; }
