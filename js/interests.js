@@ -69,8 +69,16 @@
 
   /* Rækkefølgen styrer forklaringerne og vægtene i skønnet */
   var SIGNAL_ORDER = ['soegt', 'liket', 'gemt', 'set', 'vist', 'delt'];
-  var WEIGHT = { soegt: 2, liket: 1, gemt: 1.5, set: 0.5, vist: 0.25, delt: 1.5, emne: 6 };
-  var K = 25;
+  /* Point pr. handling. Handlinger, man selv vælger (søge, gemme, dele), vægter mest.
+     At få noget vist vægter mindst, fordi det er platformen, der har valgt det. */
+  var WEIGHT = { soegt: 8, liket: 4, gemt: 6, set: 2, vist: 1, delt: 6, emne: 40 };
+  /* Grænser for niveauerne */
+  var LEVELS = { middel: 40, staerkt: 120 };
+  function levelFor(pts) {
+    if (pts >= LEVELS.staerkt) return { key: 'staerkt', name: 'Stærkt', bars: 3 };
+    if (pts >= LEVELS.middel) return { key: 'middel', name: 'Middel', bars: 2 };
+    return { key: 'svagt', name: 'Svagt', bars: 1 };
+  }
 
   var BASE_LABEL = {
     liket: ['like', 'likes'],
@@ -181,9 +189,23 @@
 
     var list = Object.keys(map).map(function (id) {
       var it = map[id];
-      var pts = it.platformLabels.length ? WEIGHT.emne : 0;
-      SIGNAL_ORDER.forEach(function (t) { pts += (it.counts[t] || 0) * WEIGHT[t]; });
-      it.score = Math.max(1, Math.min(99, Math.round(100 * (1 - Math.exp(-pts / K)))));
+      // Point: antal handlinger gange vægt, lagt sammen. Kan regnes efter i "Sådan er styrken regnet"
+      var pts = 0;
+      it.calc = [];
+      if (it.platformLabels.length) {
+        pts += WEIGHT.emne;
+        var who = it.platformLabels.map(function (p) { return PLAT[p.platform]; })
+          .filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' og ');
+        it.calc.push({ type: 'emne', text: who + ' angiver selv emnet', pts: WEIGHT.emne });
+      }
+      ['soegt', 'liket', 'gemt', 'delt', 'set', 'vist'].forEach(function (t) {
+        var c = it.counts[t] || 0;
+        if (!c) return;
+        pts += c * WEIGHT[t];
+        it.calc.push({ type: t, text: plural(c, BASE_LABEL[t]) + ' × ' + WEIGHT[t] + ' point', pts: c * WEIGHT[t] });
+      });
+      it.points = pts;
+      it.level = levelFor(pts);
 
       // "Baseret på"
       var parts = [];
@@ -211,7 +233,7 @@
       return it;
     });
 
-    list.sort(function (a, b) { return b.score - a.score || b.total - a.total || a.name.localeCompare(b.name); });
+    list.sort(function (a, b) { return b.points - a.points || b.total - a.total || a.name.localeCompare(b.name); });
 
     // Reklameeksempler på de stærkeste interesser
     var ads = list.slice(0, 5).map(function (it) { return { interestId: it.id, text: adText(it) }; });
@@ -248,5 +270,5 @@
     return 'Reklamer om ' + it.ad + ' kan blive vist, fordi ' + joinList(clauses) + '.';
   }
 
-  global.Interests = { build: build, TAXONOMY: TAXONOMY };
+  global.Interests = { build: build, TAXONOMY: TAXONOMY, WEIGHT: WEIGHT, LEVELS: LEVELS };
 })(window);
