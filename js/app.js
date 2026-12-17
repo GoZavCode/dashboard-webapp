@@ -12,6 +12,7 @@
     tab: 'profil',
     filter: 'alle',
     open: {},          // id -> Hvorfor? er foldet ud
+    calc: {},          // id -> Sådan er styrken regnet er foldet ud
     slider: 70
   };
 
@@ -107,13 +108,38 @@
       '<span class="badge ' + (conf ? 'bekraeftet' : 'udledt') + '">' + (conf ? '✓ Bekræftet' : '~ Udledt') + '</span></div>' +
       '<div class="i-actions">' + actions + '</div></div>' +
       '<p class="cat">' + esc(it.cat) + '</p>' +
-      '<div class="meter"><div class="bar" role="img" aria-label="Estimeret styrke ' + it.score + ' procent"><i style="--w:' + it.score + '%"></i></div><span class="pct">' + it.score + ' %</span></div>' +
-      '<p class="strength">' + (conf ? 'Du har bekræftet denne interesse' : 'Estimeret styrke af signalet') + '</p>' +
+      '<p class="strength">' + (conf ? 'Du har bekræftet denne interesse. Vores estimat af signalet' : 'Estimeret styrke af signalet') + '</p>' +
+      levelHtml(it) +
       '<span class="chip">Vores estimat</span>' + src +
-      based +
+      based + calcHtml(it) +
       '<div class="why"><button type="button" class="why-btn" data-act="why" data-id="' + esc(it.id) + '" aria-expanded="' + open + '">' +
       '<span class="tri" aria-hidden="true">' + (open ? '▼' : '▶') + '</span><span>' + esc(whyLabel) + '</span></button>' +
       (open ? '<div class="why-body">' + lines + '</div>' : '') + '</div></article>';
+  }
+
+  function levelHtml(it) {
+    var segs = '';
+    for (var i = 1; i <= 3; i++) segs += '<i class="' + (i <= it.level.bars ? 'on' : '') + '"></i>';
+    return '<div class="level lv-' + it.level.key + '"><span class="segs" role="img" aria-label="' + it.level.name + ' signal, ' + it.points + ' point">' + segs + '</span>' +
+      '<span class="lv-text"><b>' + it.level.name + ' signal</b> <span class="pts">' + it.points + ' point</span></span></div>';
+  }
+
+  function calcHtml(it) {
+    var open = !!state.calc[it.id];
+    var L = Interests.LEVELS;
+    var body = '';
+    if (open) {
+      body = '<div class="calc-body">' +
+        '<p>Hver handling i din eksport, der peger på interessen, giver point. Det, du selv aktivt vælger at gøre, vægter mest. Et opslag, du bare har fået vist, vægter mindst, fordi det er platformen, der har valgt det.</p>' +
+        '<table><tbody>' + it.calc.map(function (c) {
+          return '<tr><td><span class="tag t-' + c.type + '">' + esc(TAG_LABEL[c.type]) + '</span></td><td>' + esc(c.text) + '</td><td class="num">' + c.pts + '</td></tr>';
+        }).join('') +
+        '<tr class="sum"><td></td><td>I alt</td><td class="num">' + it.points + '</td></tr></tbody></table>' +
+        '<p>Under ' + L.middel + ' point er et svagt signal, ' + L.middel + ' til ' + (L.staerkt - 1) + ' point er middel, og ' + L.staerkt + ' point eller mere er stærkt.</p>' +
+        '<p class="muted">Pointene er gruppens eget skøn. TikTok og Instagram viser ikke, hvordan de selv vægter dine handlinger.</p></div>';
+    }
+    return '<div class="calc"><button type="button" class="calc-btn" data-act="calc" data-id="' + esc(it.id) + '" aria-expanded="' + open + '">' +
+      '<span class="tri" aria-hidden="true">' + (open ? '▼' : '▶') + '</span><span>Sådan er styrken regnet</span></button>' + body + '</div>';
   }
 
   function noticeHtml(it) {
@@ -179,28 +205,107 @@
   }
 
   /* ---------- Indstillinger ---------- */
-  function sliderText(v) {
-    var t = v < 30 ? 'Bred opdagelse. Mest varieret indhold og mindre tilpasning.'
-      : v < 80 ? 'Balanceret. En blanding af tilpasset indhold og bredere opdagelse.'
-      : 'Meget tilpasset. Mest indhold, der ligner det, du allerede har vist interesse for.';
-    return '<strong>' + v + ' % personalisering:</strong> ' + t;
+  var FEED_SIZE = 10;
+
+  // Fordeler n pladser efter point (største rest), så de stærkeste interesser fylder mest
+  function share(items, n) {
+    var total = items.reduce(function (a, it) { return a + it.points; }, 0);
+    if (!total || !n) return items.map(function () { return 0; });
+    var raw = items.map(function (it) { return n * it.points / total; });
+    var got = raw.map(Math.floor);
+    var left = n - got.reduce(function (a, b) { return a + b; }, 0);
+    raw.map(function (r, i) { return { i: i, rest: r - got[i] }; })
+      .sort(function (a, b) { return b.rest - a.rest || a.i - b.i; })
+      .slice(0, left).forEach(function (o) { got[o.i]++; });
+    return got;
+  }
+
+  // Simuleret feed med 10 opslag. Andelen fra din profil følger slideren
+  function feedMix(v) {
+    var live = state.interests.filter(function (i) { return i.status !== 'fjernet'; }).slice(0, 4);
+    var mine = state.imported ? (live.length ? Math.round(v / 100 * FEED_SIZE) : 0) : Math.round(v / 100 * FEED_SIZE);
+    var tiles = [];
+    if (state.imported) {
+      var n = share(live, mine);
+      live.forEach(function (it, i) { for (var k = 0; k < n[i]; k++) tiles.push({ mine: true, name: it.name }); });
+    } else {
+      for (var a = 0; a < mine; a++) tiles.push({ mine: true, name: 'Din interesse' });
+    }
+    var known = {};
+    state.interests.forEach(function (i) { known[i.id] = true; });
+    var fresh = Interests.TAXONOMY.filter(function (d) { return !known[d.id]; });
+    // Fast, blandet rækkefølge, så nye emner ikke kommer fra samme kategori
+    var order = ['rejser', 'mad', 'kunst', 'dyr', 'viden', 'humor', 'sport', 'film', 'tech', 'musik', 'mode', 'biler', 'oekonomi', 'mental', 'fitness', 'gaming', 'fodbold', 'hiphop', 'makeup', 'hudpleje'];
+    fresh.sort(function (x, y) { return order.indexOf(x.id) - order.indexOf(y.id); });
+    var newNames = [];
+    for (var b = 0; b < FEED_SIZE - mine; b++) {
+      var d = fresh[b % Math.max(fresh.length, 1)];
+      var nm = state.imported && d ? d.name : 'Nyt emne';
+      tiles.push({ mine: false, name: nm });
+      if (newNames.indexOf(nm) < 0) newNames.push(nm);
+    }
+    var top = [];
+    tiles.forEach(function (t) { if (t.mine && top.indexOf(t.name) < 0) top.push(t.name); });
+    return { tiles: tiles, mine: mine, top: top, newNames: newNames, noInterests: state.imported && !live.length };
+  }
+
+  function joinNames(arr) {
+    if (arr.length <= 1) return arr.join('');
+    return arr.slice(0, -1).join(', ') + ' og ' + arr[arr.length - 1];
+  }
+
+  function feedHtml(v) {
+    var m = feedMix(v);
+    var other = FEED_SIZE - m.mine;
+    var grid = '<ol class="feed" aria-label="Eksempel på 10 opslag i et feed">' + m.tiles.map(function (t, i) {
+      return '<li class="post ' + (t.mine ? 'mine' : 'new') + '"><span class="post-n">' + (i + 1) + '</span><span class="post-kind">' + (t.mine ? 'Din profil' : 'Nyt') + '</span><span class="post-name">' + esc(t.name) + '</span></li>';
+    }).join('') + '</ol>';
+
+    var lead;
+    if (m.noInterests) {
+      lead = 'Der er ingen interesser tilbage i din profil, så alle 10 opslag er nye emner.';
+    } else if (!state.imported) {
+      lead = m.mine + ' af 10 opslag handler om dine interesser, og ' + other + ' af 10 er nye emner. Importér dine data for at se eksemplet med dine egne interesser.';
+    } else if (m.mine === 0) {
+      lead = 'Ingen af de 10 opslag bygger på din profil. Alle ' + FEED_SIZE + ' er nye emner, fx ' + joinNames(m.newNames.slice(0, 3)) + '.';
+    } else if (other === 0) {
+      lead = 'Alle 10 opslag handler om dine interesser, især ' + joinNames(m.top.slice(0, 2)) + '. Der er ingen plads til nye emner.';
+    } else {
+      lead = m.mine + ' af 10 opslag handler om dine interesser, især ' + joinNames(m.top.slice(0, 2)) + '. ' +
+        other + ' af 10 er emner, du ikke har vist interesse for, fx ' + joinNames(m.newNames.slice(0, 3)) + '.';
+    }
+    var effect = v === 0
+      ? 'Feedet tager slet ikke hensyn til, hvad du har vist interesse for. Du møder meget nyt og skal selv finde det, der interesserer dig.'
+      : v <= 30
+      ? 'Du møder meget nyt. Til gengæld rammer en stor del af feedet ved siden af det, du plejer at se.'
+      : v < 80
+        ? 'Feedet rammer ofte dine interesser og giver stadig plads til nye emner.'
+        : 'Næsten alt ligner det, du allerede har set. Det kaldes en filterboble, og nye emner har svært ved at slippe ind.';
+    return grid +
+      '<div class="slider-note" id="slider-note"><p><strong>' + v + ' % personalisering.</strong> ' + esc(lead) + '</p><p>' + effect + '</p></div>';
   }
 
   function renderIndstillinger() {
     var el = $('panel-indstillinger');
+    var W = Interests.WEIGHT;
+    var ptsFor = { set: W.set, liket: W.liket, soegt: W.soegt, delt: W.delt, gemt: W.gemt, vist: W.vist, emne: W.emne };
     el.innerHTML =
       '<section class="card"><h2>Tilpasning af feed</h2>' +
-      '<p class="muted">Styr, hvor meget algoritmen tilpasser dit feed til dine udledte interesser. Lavere betyder mere variation og mindre indflydelse fra sporing.</p>' +
+      '<p class="muted">Prøv, hvordan 10 opslag i dit feed kunne fordele sig, når algoritmen vægter dine interesser mere eller mindre. De stærkeste interesser fra din profil fylder mest. Fjerner du en interesse under Din profil, forsvinder den også herfra.</p>' +
       '<div class="slider-wrap"><small>Mere variation</small>' +
-      '<input type="range" id="slider" min="0" max="100" step="1" value="' + state.slider + '" aria-label="Tilpasning af feed i procent">' +
+      '<input type="range" id="slider" min="0" max="100" step="10" value="' + state.slider + '" aria-label="Tilpasning af feed i procent" aria-describedby="slider-note">' +
       '<small>Mere tilpasset</small></div>' +
       '<div class="ticks" aria-hidden="true"><span>0 %</span><span>50 %</span><span>100 %</span></div>' +
-      '<div class="slider-note" id="slider-note">' + sliderText(state.slider) + '</div></section>' +
+      '<div id="feed-wrap">' + feedHtml(state.slider) + '</div>' +
+      '<p class="muted small">Det er en simulering i dashboardet og ændrer ikke dit rigtige feed. Både TikTok og Instagram har en funktion i indstillingerne, hvor du kan nulstille dine anbefalinger og starte forfra.</p></section>' +
       '<section class="card"><h2>Hvad tæller som et signal?</h2>' +
-      '<p class="muted">Det er handlinger, platforme bruger til at opbygge din interesseprofil.</p>' +
+      '<p class="muted">Det er handlinger, platforme bruger til at opbygge din interesseprofil. Tallet viser, hvor mange point handlingen giver i dashboardets estimat.</p>' +
       '<ul class="signals">' + SIGNAL_INFO.map(function (s) {
-        return '<li class="t-' + s[0] + '"><span class="tag">' + esc(s[1]) + '</span><span>' + esc(s[2]) + '</span></li>';
-      }).join('') + '</ul></section>';
+        var p = ptsFor[s[0]];
+        return '<li class="t-' + s[0] + '"><span class="tag">' + esc(s[1]) + '</span><span>' + esc(s[2]) + '</span>' +
+          '<span class="sig-pts">' + (p ? p + ' point' : 'Tæller ikke') + '</span></li>';
+      }).join('') + '</ul>' +
+      '<p class="muted small">Pauser findes ikke i eksporterne fra TikTok og Instagram, så de tæller ikke med her, selvom platformene bruger dem.</p></section>';
   }
 
   /* ---------- Faner ---------- */
@@ -232,7 +337,12 @@
     if (!b) return;
     var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), it = byId(id);
     if (!it) return;
-    if (act === 'why') {
+    if (act === 'calc') {
+      state.calc[id] = !state.calc[id];
+      renderProfil();
+      var cb = document.querySelector('[data-act="calc"][data-id="' + CSS.escape(id) + '"]');
+      if (cb) cb.focus();
+    } else if (act === 'why') {
       state.open[id] = !state.open[id];
       renderProfil();
       var nb = document.querySelector('[data-act="why"][data-id="' + CSS.escape(id) + '"]');
@@ -293,6 +403,7 @@
     state.summary = res;
     state.slider = 70;
     state.open = {};
+    state.calc = {};
     state.filter = 'alle';
     status.textContent = 'Færdig. Dine data er læst i din browser.';
     renderAll();
@@ -326,7 +437,7 @@
     $('panel-indstillinger').addEventListener('input', function (e) {
       if (e.target.id !== 'slider') return;
       state.slider = Number(e.target.value);
-      $('slider-note').innerHTML = sliderText(state.slider);
+      $('feed-wrap').innerHTML = feedHtml(state.slider);
       renderCounters();
     });
 
